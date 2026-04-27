@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Super Smash Arena - Batalha 2D</title>
+    <style>
+        * {
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            background: linear-gradient(145deg, #0a0f1e 0%, #0c1222 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-family: 'Segoe UI', 'Press Start 2P', 'Courier New', monospace;
+            margin: 0;
+            padding: 20px;
+        }
+
+        /* Container principal estilo arcade */
+        .game-container {
+            background: #1a1f2e;
+            border-radius: 48px;
+            padding: 20px;
+            box-shadow: 0 20px 35px rgba(0,0,0,0.5), inset 0 1px 4px rgba(255,255,255,0.1);
+            border: 1px solid rgba(255,215,0,0.3);
+        }
+
+        /* Tela do jogo */
+        .arena {
+            background: radial-gradient(circle at 20% 30%, #2e5e3b, #1a3a22);
+            border-radius: 32px;
+            box-shadow: inset 0 0 35px rgba(0,0,0,0.6), 0 10px 20px rgba(0,0,0,0.3);
+            position: relative;
+            overflow: hidden;
+        }
+
+        canvas {
+            display: block;
+            margin: 0 auto;
+            cursor: pointer;
+            border-radius: 24px;
+            box-shadow: 0 0 0 3px #ffd966, 0 0 0 6px #b87c2e;
+        }
+
+        /* Painel de seleção estilo smash */
+        .select-panel {
+            margin-top: 25px;
+            background: #0f121fc9;
+            backdrop-filter: blur(8px);
+            border-radius: 60px;
+            padding: 15px 20px;
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 20px;
+            border: 1px solid #ffd966aa;
+        }
+
+        .character-card {
+            background: #232a3f;
+            border-radius: 80px;
+            padding: 8px 20px 8px 12px;
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            transition: all 0.2s ease;
+            cursor: pointer;
+            border: 2px solid #6c7a9e;
+            box-shadow: 0 5px 0 #0b0e16;
+        }
+
+        .character-card.selected {
+            border-color: #ffcc33;
+            background: #2f3855;
+            box-shadow: 0 0 12px #ffcc66, 0 3px 0 #aa8833;
+            transform: scale(1.02);
+        }
+
+        .char-icon {
+            width: 48px;
+            height: 48px;
+            background-size: contain;
+            background-repeat: no-repeat;
+            background-position: center;
+            filter: drop-shadow(2px 2px 2px rgba(0,0,0,0.5));
+        }
+
+        .char-name {
+            font-weight: bold;
+            color: #f5e7c8;
+            text-shadow: 2px 2px 0 #2a2418;
+            font-size: 1.1rem;
+            letter-spacing: 1px;
+        }
+
+        .char-tag {
+            font-size: 0.7rem;
+            background: #00000077;
+            padding: 2px 8px;
+            border-radius: 20px;
+            color: #ffd966;
+        }
+
+        .vs-area {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px 18px;
+            background: #00000066;
+            border-radius: 80px;
+            gap: 20px;
+        }
+
+        .fighter-badge {
+            background: #1f253e;
+            border-radius: 40px;
+            padding: 5px 16px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-weight: bold;
+            min-width: 140px;
+        }
+
+        .fight-btn {
+            background: #e25822;
+            border: none;
+            font-family: inherit;
+            font-weight: bold;
+            font-size: 1.3rem;
+            padding: 8px 28px;
+            border-radius: 60px;
+            color: white;
+            text-shadow: 0 1px 2px black;
+            letter-spacing: 2px;
+            cursor: pointer;
+            transition: 0.1s linear;
+            box-shadow: 0 6px 0 #7a2a0e;
+        }
+
+        .fight-btn:active {
+            transform: translateY(4px);
+            box-shadow: 0 2px 0 #7a2a0e;
+        }
+
+        .reset-btn {
+            background: #3a405b;
+            box-shadow: 0 6px 0 #1e2233;
+        }
+
+        .status-text {
+            background: #010101aa;
+            padding: 8px 15px;
+            border-radius: 32px;
+            font-size: 0.9rem;
+            color: #eedd99;
+            text-align: center;
+        }
+
+        button {
+            background: none;
+            border: none;
+        }
+
+        @media (max-width: 780px) {
+            .character-card {
+                padding: 5px 12px;
+            }
+            .char-name {
+                font-size: 0.8rem;
+            }
+            .fighter-badge {
+                min-width: 100px;
+                font-size: 0.7rem;
+            }
+        }
+    </style>
+</head>
+<body>
+<div>
+    <div class="game-container">
+        <div class="arena">
+            <canvas id="gameCanvas" width="1000" height="500" style="width:100%; height:auto; max-width:1000px; aspect-ratio:1000/500"></canvas>
+        </div>
+
+        <div class="select-panel">
+            <div style="display: flex; gap: 15px; flex-wrap: wrap; justify-content: center;">
+                <!-- personagens serão inseridos via JS -->
+                <div id="rosterContainer" style="display: flex; gap: 16px; flex-wrap: wrap;"></div>
+                <div class="vs-area">
+                    <div class="fighter-badge" id="p1Preview">
+                        <div id="p1Icon" class="char-icon" style="background-image: url('data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Ccircle cx=%2750%27 cy=%2745%27 r=%2725%27 fill=%27%23ffaa44%27/%3E%3Crect x=%2740%27 y=%2770%27 width=%2720%27 height=%2725%27 fill=%27%23dd6644%27/%3E%3C/svg%3E');"></div>
+                        <span id="p1Name">Nenhum</span>
+                    </div>
+                    <span style="font-size: 2rem; text-shadow: 0 0 5px red;">VS</span>
+                    <div class="fighter-badge" id="p2Preview">
+                        <div id="p2Icon" class="char-icon" style="background-image: url('data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Ccircle cx=%2750%27 cy=%2745%27 r=%2725%27 fill=%27%23ffaa44%27/%3E%3Crect x=%2740%27 y=%2770%27 width=%2720%27 height=%2725%27 fill=%27%23dd6644%27/%3E%3C/svg%3E');"></div>
+                        <span id="p2Name">Nenhum</span>
+                    </div>
+                    <button id="fightBtn" class="fight-btn">⚔️ LUTAR! ⚔️</button>
+                    <button id="resetBtn" class="fight-btn reset-btn">🔄 Reset</button>
+                </div>
+            </div>
+        </div>
+        <div class="status-text" id="gameStatus">✨ Selecione dois personagens e aperte LUTAR! ✨</div>
+    </div>
+</div>
+
+<script>
+    (function(){
+        // ---------- Personagens (Estilo Smash 2D) ----------
+        const characters = [
+            { id: 0, name: "Mario Fogo",  color1: "#E52525", color2: "#F5A623", icon: "🍄", special: "Bola de Fogo", speed: 1.2, power: 1.1 },
+            { id: 1, name: "Link Herói",  color1: "#2E8B57", color2: "#C9AE5D", icon: "🗡️", special: "Golpe Mestre", speed: 1.0, power: 1.3 },
+            { id: 2, name: "Samus Aran",  color1: "#E34234", color2: "#87CEEB", icon: "🚀", special: "Disparo Carregado", speed: 1.1, power: 1.2 },
+            { id: 3, name: "Pikachu",     color1: "#F7D44A", color2: "#D32F2F", icon: "⚡", special: "Choque do Trovão", speed: 1.4, power: 0.9 },
+            { id: 4, name: "Kirby",       color1: "#FF9FDB", color2: "#F06292", icon: "⭐", special: "Bola Estelar", speed: 1.1, power: 0.9 },
+            { id: 5, name: "Donkey Kong", color1: "#8B4513", color2: "#D2691E", icon: "🍌", special: "Pancada Selvagem", speed: 0.8, power: 1.5 }
+        ];
+
+        // Lista de seleção
+        let selectedP1 = null;   // guarda personagem
+        let selectedP2 = null;
+
+        // Estado da batalha (null = não iniciada, ou objeto com lutadores e health)
+        let battleActive = false;
+        let p1Health = 100;
+        let p2Health = 100;
+        let currentWinner = null; // "p1", "p2"
+
+        // Animação e gameplay: frames de ataque / cooldown / hit effect
+        let p1Attacking = false;
+        let p2Attacking = false;
+        let attackTimer = 0;
+        let hitFlash = 0; // efeito de flash na tela
+
+        let lastAttackSide = null;
+
+        let gameLoopId = null;
+
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // Elementos DOM
+        const rosterContainer = document.getElementById('rosterContainer');
+        const p1PreviewName = document.getElementById('p1Name');
+        const p2PreviewName = document.getElementById('p2Name');
+        const p1PreviewIcon = document.getElementById('p1Icon');
+        const p2PreviewIcon = document.getElementById('p2Icon');
+        const fightBtn = document.getElementById('fightBtn');
+        const resetBtn = document.getElementById('resetBtn');
+        const statusDiv = document.getElementById('gameStatus');
+
+        // Renderiza personagens no cardápio
+        function renderRoster() {
+            rosterContainer.innerHTML = '';
+            characters.forEach(char => {
+                const card = document.createElement('div');
+                card.className = 'character-card';
+                if((selectedP1 && selectedP1.id === char.id) || (selectedP2 && selectedP2.id === char.id)) card.classList.add('selected');
+                card.innerHTML = `
+                    <div class="char-icon" style="background-image: url('data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Ccircle cx=%2750%27 cy=%2740%27 r=%2722%27 fill=%27${encodeURIComponent(char.color1)}%27/%3E%3Crect x=%2740%27 y=%2762%27 width=%2720%27 height=%2730%27 fill=%27${encodeURIComponent(char.color2)}%27/%3E%3Ccircle cx=%2738%27 cy=%2735%27 r=%273%27 fill=%27white%27/%3E%3Ccircle cx=%2762%27 cy=%2735%27 r=%273%27 fill=%27white%27/%3E%3C/svg%3E'); background-size: contain;"></div>
+                    <div><div class="char-name">${char.icon} ${char.name}</div><div class="char-tag">${char.special}</div></div>
+                `;
+                card.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    if(battleActive) {
+                        statusDiv.innerText = "⚔️ A batalha já começou! Use Reset para nova seleção.";
+                        return;
+                    }
+                    // Lógica de seleção: se nenhum P1, vira P1; se não P2 e for diferente de P1, vira P2
+                    if(selectedP1 === null) {
+                        setPlayer(1, char);
+                    } else if (selectedP2 === null && selectedP1.id !== char.id) {
+                        setPlayer(2, char);
+                    } else if (selectedP2 === null && selectedP1.id === char.id) {
+                        statusDiv.innerText = "❌ Personagem já escolhido pelo Jogador 1! Selecione outro.";
+                    } else {
+                        statusDiv.innerText = "⚠️ Ambos já foram selecionados! Clique Reset para trocar.";
+                    }
+                    renderRoster();
+                    updatePreviews();
+                });
+                rosterContainer.appendChild(card);
+            });
+        }
+
+        function setPlayer(player, character) {
+            if(player === 1) {
+                selectedP1 = character;
+            } else {
+                selectedP2 = character;
+            }
+            statusDiv.innerText = `✅ Jogador ${player} escolheu ${character.name} ${character.icon}`;
+            // Se ambos selecionados, destaca
+            if(selectedP1 && selectedP2) statusDiv.innerText = `🎮 Batalha pronta! ${selectedP1.name} VS ${selectedP2.name}. Aperte LUTAR!`;
+        }
+
+        function updatePreviews() {
+            if(selectedP1) {
+                p1PreviewName.innerText = `${selectedP1.icon} ${selectedP1.name}`;
+                p1PreviewIcon.style.backgroundImage = `url('data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Ccircle cx=%2750%27 cy=%2740%27 r=%2722%27 fill=%27${encodeURIComponent(selectedP1.color1)}%27/%3E%3Crect x=%2740%27 y=%2762%27 width=%2720%27 height=%2730%27 fill=%27${encodeURIComponent(selectedP1.color2)}%27/%3E%3Ccircle cx=%2738%27 cy=%2735%27 r=%273%27 fill=%27white%27/%3E%3Ccircle cx=%2762%27 cy=%2735%27 r=%273%27 fill=%27white%27/%3E%3C/svg%3E')`;
+            } else {
+                p1PreviewName.innerText = "Aguardando";
+                p1PreviewIcon.style.backgroundImage = `url('data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Ccircle cx=%2750%27 cy=%2745%27 r=%2725%27 fill=%27gray%27/%3E%3C/svg%3E')`;
+            }
+            if(selectedP2) {
+                p2PreviewName.innerText = `${selectedP2.icon} ${selectedP2.name}`;
+                p2PreviewIcon.style.backgroundImage = `url('data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Ccircle cx=%2750%27 cy=%2740%27 r=%2722%27 fill=%27${encodeURIComponent(selectedP2.color1)}%27/%3E%3Crect x=%2740%27 y=%2762%27 width=%2720%27 height=%2730%27 fill=%27${encodeURIComponent(selectedP2.color2)}%27/%3E%3Ccircle cx=%2738%27 cy=%2735%27 r=%273%27 fill=%27white%27/%3E%3Ccircle cx=%2762%27 cy=%2735%27 r=%273%27 fill=%27white%27/%3E%3C/svg%3E')`;
+            } else {
+                p2PreviewName.innerText = "Aguardando";
+                p2PreviewIcon.style.backgroundImage = `url('data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Ccircle cx=%2750%27 cy=%2745%27 r=%2725%27 fill=%27gray%27/%3E%3C/svg%3E')`;
+            }
+        }
+
+        // Iniciar batalha (trava seleção, inicia saúde, animação)
+        function startBattle() {
+            if(!selectedP1 || !selectedP2) {
+                statusDiv.innerText = "👉 Selecione dois personagens diferentes antes de lutar!";
+                return;
+            }
+            if(battleActive) {
+                resetBattle(false); // reseta mas mantém personagens
+            }
+            battleActive = true;
+            p1Health = 100;
+            p2Health = 100;
+            currentWinner = null;
+            p1Attacking = false;
+            p2Attacking = false;
+            attackTimer = 0;
+            hitFlash = 0;
+            statusDiv.innerText = `💥 COMEÇOU! ${selectedP1.name} vs ${selectedP2.name} - Clique nos lados para atacar! 💥`;
+            // para loop de animação se não estiver rodando
+            if(gameLoopId === null) {
+                gameLoopId = requestAnimationFrame(drawGame);
+            } else {
+                drawGame(); // força redesenho
+            }
+        }
+
+        function resetBattle(keepChars = true) {
+            if(gameLoopId) cancelAnimationFrame(gameLoopId);
+            gameLoopId = null;
+            battleActive = false;
+            p1Health = 100;
+            p2Health = 100;
+            currentWinner = null;
+            p1Attacking = false;
+            p2Attacking = false;
+            hitFlash = 0;
+            if(!keepChars) {
+                selectedP1 = null;
+                selectedP2 = null;
+                renderRoster();
+                updatePreviews();
+            }
+            statusDiv.innerText = keepChars ? "🔄 Batalha reiniciada! Aperte LUTAR novamente." : "✨ Seleção resetada! Escolha novos lutadores.";
+            drawGame(); // desenha em modo inativo
+        }
+
+        // Ação de ataque vindo do clique no canvas (lado esquerdo ou direito)
+        function handleCanvasAttack(e) {
+            if(!battleActive) {
+                statusDiv.innerText = "⚡ Nenhuma luta ativa! Selecione personagens e aperte LUTAR.";
+                return;
+            }
+            if(currentWinner !== null) {
+                statusDiv.innerText = `🏆 ${currentWinner === 'p1' ? selectedP1.name : selectedP2.name} venceu! Use Reset. 🏆`;
+                return;
+            }
+
+            const rect = canvas.getBoundingClientRect();
+            const scaleX = canvas.width / rect.width;
+            let clientX;
+            if(e.touches) clientX = e.touches[0].clientX;
+            else clientX = e.clientX;
+            let canvasX = (clientX - rect.left) * scaleX;
+            canvasX = Math.min(canvas.width, Math.max(0, canvasX));
+            
+            // Lado esquerdo (até 35% da tela) = ataque do player 1 (esquerda) / lado direito ataque player 2
+            const isLeftSide = canvasX < canvas.width * 0.4;
+            
+            // controle de cooldown local - evita spam muito rápido
+            if(attackTimer > 0) {
+                statusDiv.innerText = "Aguarde o golpe anterior finalizar!";
+                return;
+            }
+
+            // define quem ataca
+            let attacker = isLeftSide ? 'p1' : 'p2';
+            // verifica se atacante está vivo
+            if((attacker === 'p1' && p1Health <= 0) || (attacker === 'p2' && p2Health <= 0)) {
+                statusDiv.innerText = "Esse lutador já foi derrotado!";
+                return;
+            }
+
+            const attackerChar = attacker === 'p1' ? selectedP1 : selectedP2;
+            const defenderHealth = attacker === 'p1' ? p2Health : p1Health;
+            if(defenderHealth <= 0) return;
+
+            // Calcula dano baseado no poder do atacante + aleatório (estilo smash)
+            let basePower = attackerChar.power;
+            let randomBonus = Math.random() * 0.3 + 0.85; // 0.85~1.15
+            let damage = Math.floor(8 * basePower * randomBonus) + 5;
+            damage = Math.min(damage, 35);
+            
+            if(attacker === 'p1') {
+                p2Health = Math.max(0, p2Health - damage);
+                statusDiv.innerText = `${selectedP1.name} ${selectedP1.icon} ataca com ${attackerChar.special}! Causa ${damage} de dano!`;
+                p1Attacking = true;
+                lastAttackSide = 'left';
+            } else {
+                p1Health = Math.max(0, p1Health - damage);
+                statusDiv.innerText = `${selectedP2.name} ${selectedP2.icon} golpeia com ${attackerChar.special}! -${damage}!`;
+                p2Attacking = true;
+                lastAttackSide = 'right';
+            }
+            hitFlash = 6; // frames de flash na tela
+
+            attackTimer = 12; // frames para animação de ataque
+            // checa vitória
+            if(p1Health <= 0) {
+                currentWinner = 'p2';
+                statusDiv.innerText = `💀 VITÓRIA! ${selectedP2.name} ${selectedP2.icon} é o CAMPEÃO! 💀`;
+                battleActive = false; // congela ataques novos
+            } else if(p2Health <= 0) {
+                currentWinner = 'p1';
+                statusDiv.innerText = `🏅 VITÓRIA! ${selectedP1.name} ${selectedP1.icon} REINA NA ARENA! 🏅`;
+                battleActive = false;
+            }
+            
+            drawGame(); // atualiza visual
+        }
+
+        // Atualiza o timer de animação a cada frame chamado pelo draw recursivo
+        function updateAnimations() {
+            if(attackTimer > 0) {
+                attackTimer--;
+                if(attackTimer === 0) {
+                    p1Attacking = false;
+                    p2Attacking = false;
+                }
+            }
+            if(hitFlash > 0) hitFlash--;
+        }
+
+        // Desenha a arena completa (personagens, barras, efeitos)
+        function drawGame() {
+            if(!ctx) return;
+            // atualiza lógica de animação apenas se batalha ativa ou pra efeitos residuais
+            updateAnimations();
+            
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            // fundo plataforma smash
+            ctx.fillStyle = "#4c8f5e";
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            // grama detalhe
+            for(let i=0;i<80;i++) {
+                ctx.fillStyle = `rgba(70,130,60,${Math.random()*0.3})`;
+                ctx.fillRect(i*25, canvas.height-35, 8, 12);
+            }
+            // plataforma central
+            ctx.fillStyle = "#c7a25b";
+            ctx.shadowBlur = 0;
+            ctx.fillRect(0, canvas.height-55, canvas.width, 25);
+            ctx.fillStyle = "#e5bc7c";
+            ctx.fillRect(0, canvas.height-58, canvas.width, 6);
+            
+            // efeito de flash ao acertar
+            if(hitFlash > 0) {
+                ctx.fillStyle = `rgba(255, 230, 130, ${hitFlash/8})`;
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+            }
+            
+            // desenha barras de vida
+            drawHealthBar(40, 20, 400, 28, p1Health, selectedP1 ? selectedP1.color1 : "#d44", "JOGADOR 1");
+            drawHealthBar(canvas.width - 440, 20, 400, 28, p2Health, selectedP2 ? selectedP2.color1 : "#d44", "JOGADOR 2");
+            
+            // desenhar os lutadores (posicionados lado a lado)
+            const p1X = 200;
+            const p2X = canvas.width - 200;
+            const groundY = canvas.height - 90;
+            
+            // efeitos de ataque visual
+            if(p1Attacking && attackTimer > 0) {
+                ctx.save();
+                ctx.shadowBlur = 12;
+                ctx.shadowColor = "orange";
+                drawFighter(p1X, groundY, selectedP1, true);
+                // desenha golpe efeito
+                ctx.beginPath();
+                ctx.moveTo(p1X+50, groundY-20);
+                ctx.lineTo(p1X+100, groundY-40);
+                ctx.lineTo(p1X+70, groundY+10);
+                ctx.fillStyle = "#ffaa33cc";
+                ctx.fill();
+                ctx.restore();
+            } else {
+                drawFighter(p1X, groundY, selectedP1, false);
+            }
+            
+            if(p2Attacking && attackTimer > 0) {
+                ctx.save();
+                ctx.shadowBlur = 12;
+                ctx.shadowColor = "red";
+                drawFighter(p2X, groundY, selectedP2, true);
+                ctx.beginPath();
+                ctx.moveTo(p2X-50, groundY-20);
+                ctx.lineTo(p2X-100, groundY-40);
+                ctx.lineTo(p2X-70, groundY+10);
+                ctx.fillStyle = "#ff6644cc";
+                ctx.fill();
+                ctx.restore();
+            } else {
+                drawFighter(p2X, groundY, selectedP2, false);
+            }
+            
+            // texto de dica interativa
+            if(battleActive && !currentWinner) {
+                ctx.font = "bold 16m 'Segoe UI'";
+                ctx.fillStyle = "#FDF4DC";
+                ctx.shadowBlur = 3;
+                ctx.fillText("⬅ Clique lado ESQUERDO para ATACAR com P1", 20, canvas.height-20);
+                ctx.fillText("Clique lado DIREITO para ATACAR com P2 ➡", canvas.width-340, canvas.height-20);
+                ctx.shadowBlur = 0;
+            }
+            
+            if(currentWinner) {
+                ctx.font = "bold 28m monospace";
+                ctx.fillStyle = "#FFD966";
+                ctx.shadowColor = "#000";
+                ctx.fillText("GAME SET!", canvas.width/2-80, 70);
+            }
+            
+            if(gameLoopId) {
+                gameLoopId = requestAnimationFrame(drawGame);
+            } else if(!battleActive && !currentWinner && (selectedP1||selectedP2)){
+                // se não houver batalha ativa, mas canvas visível, mantém estático
+                requestAnimationFrame(()=>drawGame());
+            }
+        }
+        
+        function drawHealthBar(x, y, w, h, healthPercent, color, label) {
+            const width = Math.max(0, (healthPercent/100) * w);
+            ctx.shadowBlur = 0;
+            ctx.fillStyle = "#3a2a1f";
+            ctx.fillRect(x, y, w, h);
+            const grad = ctx.createLinearGradient(x, y, x+width, y);
+            grad.addColorStop(0, color);
+            grad.addColorStop(1, "#ffbb55");
+            ctx.fillStyle = grad;
+            ctx.fillRect(x, y, width, h);
+            ctx.strokeStyle = "#f3c26b";
+            ctx.lineWidth = 2;
+            ctx.strokeRect(x, y, w, h);
+            ctx.font = "bold 14m monospace";
+            ctx.fillStyle = "#FFFAF0";
+            ctx.fillText(label, x+5, y-4);
+            ctx.fillStyle = "white";
+            ctx.font = "bold 16m monospace";
+            ctx.fillText(`${Math.floor(healthPercent)}%`, x+w-45, y+20);
+        }
+        
+        function drawFighter(x, y, character, isAttacking) {
+            if(!character) {
+                ctx.fillStyle = "#777";
+                ctx.beginPath();
+                ctx.arc(x, y-35, 25, 0, Math.PI*2);
+                ctx.fill();
+                ctx.fillRect(x-18, y-10, 36, 40);
+                return;
+            }
+            // desenho estilizado 2D
+            ctx.save();
+            if(isAttacking) ctx.filter = "brightness(1.2) drop-shadow(0 0 6px gold)";
+            ctx.shadowBlur = 4;
+            ctx.shadowColor = "black";
+            // corpo
+            ctx.fillStyle = character.color1;
+            ctx.beginPath();
+            ctx.ellipse(x, y-38, 20, 25, 0, 0, Math.PI*2);
+            ctx.fill();
+            ctx.fillStyle = character.color2;
+            ctx.fillRect(x-18, y-18, 36, 32);
+            // olhos
+            ctx.fillStyle = "white";
+            ctx.beginPath();
+            ctx.arc(x-12, y-48, 5, 0, Math.PI*2);
+            ctx.arc(x+12, y-48, 5, 0, Math.PI*2);
+            ctx.fill();
+            ctx.fillStyle = "#1f2b2f";
+            ctx.beginPath();
+            ctx.arc(x-12, y-48, 2.5, 0, Math.PI*2);
+            ctx.arc(x+12, y-48, 2.5, 0, Math.PI*2);
+            ctx.fill();
+            // ícone especial
+            ctx.font = "26px monospace";
+            ctx.fillStyle = "white";
+            ctx.shadowBlur = 2;
+            ctx.fillText(character.icon, x-15, y-18);
+            ctx.restore();
+        }
+        
+        // Eventos: clique e toque no canvas para atacar
+        canvas.addEventListener('click', handleCanvasAttack);
+        canvas.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            const rect = canvas.getBoundingClientRect();
+            if(e.touches[0]) {
+                let fakeEvent = { clientX: e.touches[0].clientX };
+                handleCanvasAttack(fakeEvent);
+            }
+        });
+        fightBtn.addEventListener('click', startBattle);
+        resetBtn.addEventListener('click', () => {
+            if(battleActive) resetBattle(false);
+            else {
+                selectedP1 = null;
+                selectedP2 = null;
+                resetBattle(false);
+                renderRoster();
+                updatePreviews();
+            }
+        });
+        
+        renderRoster();
+        updatePreviews();
+        drawGame();
+    })();
+</script>
+</body>
+</html>
